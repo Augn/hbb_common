@@ -949,6 +949,16 @@ impl Config {
         }
     }
 
+    #[cfg(test)]
+    pub fn path<P: AsRef<Path>>(p: P) -> PathBuf {
+        lazy_static::lazy_static! {
+            static ref ROOT: PathBuf = std::env::temp_dir()
+                .join(format!("hbb-config-test-{}", uuid::Uuid::new_v4()));
+        }
+        ROOT.join(p)
+    }
+
+    #[cfg(not(test))]
     pub fn path<P: AsRef<Path>>(p: P) -> PathBuf {
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
@@ -3098,10 +3108,11 @@ impl Status {
 }
 
 #[cfg(test)]
+pub(crate) static CONFIG_STATE_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+#[cfg(test)]
 mod tests {
     use super::{permanent_password::PERMANENT_PASSWORD_ENC_VERSION, *};
-
-    static CONFIG_STATE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
     struct ConfigStateTestGuard {
         original_config: Config,
@@ -3841,6 +3852,7 @@ mod tests {
     fn test_store_load() {
         let _guard = CONFIG_STATE_TEST_LOCK.lock().unwrap();
         let peerconfig_id = "123456789";
+        assert!(PeerConfig::path(peerconfig_id).starts_with(std::env::temp_dir()));
         let cfg: PeerConfig = Default::default();
         cfg.store(&peerconfig_id);
         assert_eq!(PeerConfig::load(&peerconfig_id), cfg);
